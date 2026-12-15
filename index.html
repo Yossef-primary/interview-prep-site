@@ -110,7 +110,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offse
 .strip button.no{background:light-dark(#fde2e2,#3a1719);border-color:var(--red)}
 .strip button.cur{outline:3px solid var(--blue);outline-offset:1px}
 .strip button.fl::after{content:"•";color:var(--red)}
-.qcard{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--bg)}
+.qcard{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--bg);margin-bottom:18px;scroll-margin-top:110px}
 .qmeta{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--mute);margin-bottom:8px}
 .qmeta span{background:var(--soft);padding:2px 10px;border-radius:99px}
 .qtext{font-size:19px;font-weight:500;line-height:1.6;margin:0 0 16px}
@@ -239,7 +239,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offse
 
 <main id=quizView>
 <h1>סימולטור ראיון (מצב בוחן)</h1>
-<p class=qintro>40 שאלות שהבוחנים עלולים לשאול. בוחרים תשובה ומקבלים מיד הסבר ומשפט מוכן לראיון. ההתקדמות נשמרת בדפדפן הזה בלבד.</p>
+<p class=qintro>40 שאלות שהבוחנים עלולים לשאול, אחת מתחת לשנייה — פשוט גוללים. המספרים למטה קופצים ישר לשאלה. בוחרים תשובה ומקבלים מיד הסבר ומשפט מוכן לראיון. ההתקדמות נשמרת בדפדפן הזה בלבד.</p>
 <div class=chips id=cats></div>
 <div class=acts>
 <button type=button class=mist id=mist aria-pressed=false>תרגול טעויות בלבד (0)</button>
@@ -276,50 +276,51 @@ const KEY='quiz-v1';
 let st={ans:{},flag:{},order:Q.map(q=>q.id),perm:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.ans)st=Object.assign(st,s)}catch(_){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
-let cat=-1,mist=false,list=[],pos=0;
+let cat=-1,mist=false,list=[];
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?![*\w])/g,'$1<em>$2</em>').replace(/`([^`]+)`/g,'<code>$1</code>');
 const math=el=>{try{window.renderMathInElement&&renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false})}catch(_){}};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function perm(q){if(q.type!=='mcq')return q.options.map((_,i)=>i);let p=st.perm[q.id];if(!p||p.length!==q.options.length){p=shuffle(q.options.map((_,i)=>i));st.perm[q.id]=p;save()}return p}
 const isMist=id=>(st.ans[id]&&!st.ans[id].ok)||st.flag[id];
-function rebuild(keep){const cur=list[pos];list=st.order.filter(id=>byId.has(id)&&(cat<0||byId.get(id).cat===cat)&&(!mist||isMist(id)));pos=keep&&list.includes(cur)?list.indexOf(cur):0;draw()}
+function rebuild(){list=st.order.filter(id=>byId.has(id)&&(cat<0||byId.get(id).cat===cat)&&(!mist||isMist(id)));drawAll()}
 function drawTop(){
   document.getElementById('cats').innerHTML=['הכל',...D.cats].map((c,i)=>`<button type=button data-c="${i-1}" aria-pressed="${cat===i-1}">${esc(c)}</button>`).join('');
   const nm=Q.filter(q=>isMist(q.id)).length,m=document.getElementById('mist');m.textContent=`תרגול טעויות בלבד (${nm})`;m.setAttribute('aria-pressed',mist);
   const done=Q.filter(q=>st.ans[q.id]),ok=done.filter(q=>st.ans[q.id].ok).length,pct=done.length?Math.round(100*ok/done.length):0;
   document.getElementById('stat').innerHTML=`<span>נענו <b>${done.length}</b> מתוך ${Q.length}</span><span>אחוז הצלחה <b>${pct}%</b></span><span class=bar2><i style="width:${100*done.length/Q.length}%"></i></span>`;
-  document.getElementById('strip').innerHTML=list.map((id,i)=>{const a=st.ans[id];return `<button type=button data-i="${i}" class="${a?(a.ok?'ok':'no'):''} ${i===pos?'cur':''} ${st.flag[id]?'fl':''}" aria-label="שאלה ${id}">${id}</button>`}).join('');
+  document.getElementById('strip').innerHTML=list.map(id=>{const a=st.ans[id];return `<button type=button data-j="${id}" class="${a?(a.ok?'ok':'no'):''} ${st.flag[id]?'fl':''}" aria-label="קפוץ לשאלה ${id}">${id}</button>`}).join('');
 }
-function draw(){
-  drawTop();const card=document.getElementById('card');
-  if(!list.length){card.innerHTML=`<div class=empty>${mist?'אין כרגע טעויות או שאלות מסומנות בקטגוריה הזו. כל הכבוד!':'אין שאלות בקטגוריה הזו.'}</div>`;return}
-  const q=byId.get(list[pos]),a=st.ans[q.id],p=perm(q),L='אבגד';
-  let h=`<div class=qcard><div class=qmeta><span>שאלה ${q.id}</span><span>${esc(D.cats[q.cat])}</span><span>${q.type==='mcq'?'אמריקאית':'נכון / לא נכון'}</span><span>${pos+1} מתוך ${list.length} ברשימה</span></div>`;
+function cardHTML(id,n){
+  const q=byId.get(id),a=st.ans[id],p=perm(q),L='אבגד';
+  let h=`<article class=qcard id="q${id}" data-id="${id}"><div class=qmeta><span>שאלה ${id}</span><span>${esc(D.cats[q.cat])}</span><span>${q.type==='mcq'?'אמריקאית':'נכון / לא נכון'}</span></div>`;
   h+=`<p class=qtext>${md(q.q)}</p><div class=opts>`;
   h+=p.map((oi,k)=>{let c='';if(a){if(oi===q.answer)c='right';else if(oi===a.choice)c='wrong'}return `<button type=button class="opt ${c}" data-o="${oi}" ${a?'disabled':''}><b>${q.type==='mcq'?L[k]+'.':''}</b><span>${md(q.options[oi])}</span></button>`}).join('')+'</div>';
   if(a){h+=`<p class="verdict ${a.ok?'ok':'no'}">${a.ok?'צדקת!':'טעית — התשובה הנכונה מסומנת בירוק'}</p><div class=expl><h4>ההסבר המלא</h4><p>${md(q.explain)}</p>${q.note?`<p class=fix>${esc(q.note)}</p>`:''}<div class=sayq><h4>איך להגיד את זה בקול רם בראיון (15 שניות)</h4><p>"${md(q.say)}"</p></div></div>`}
-  h+=`<div class=qtools><button type=button id=flag aria-pressed="${!!st.flag[q.id]}">${st.flag[q.id]?'מסומן: לחזור על זה':'לחזור על זה'}</button>${a?'<button type=button id=again>לנסות שוב</button>':''}</div>`;
-  h+=`<div class=qnav><button type=button id=prev ${pos===0?'disabled':''}>→ הקודמת</button><button type=button id=next ${pos===list.length-1?'disabled':''}>הבאה ←</button></div></div>`;
-  card.innerHTML=h;math(card);
+  h+=`<div class=qtools><button type=button data-a=flag aria-pressed="${!!st.flag[id]}">${st.flag[id]?'מסומן: לחזור על זה':'לחזור על זה'}</button>${a?'<button type=button data-a=again>לנסות שוב</button>':''}</div></article>`;
+  return h;
 }
+function drawAll(){
+  drawTop();const box=document.getElementById('card');
+  box.innerHTML=list.length?list.map(cardHTML).join(''):`<div class=empty>${mist?'אין כרגע טעויות או שאלות מסומנות בקטגוריה הזו. כל הכבוד!':'אין שאלות בקטגוריה הזו.'}</div>`;
+  math(box);
+}
+function redraw(id){const el=document.getElementById('q'+id);drawTop();if(!el)return;el.outerHTML=cardHTML(id);math(document.getElementById('q'+id))}
 document.getElementById('quizView').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const id=list[pos];
-  if(b.dataset.c!==undefined){cat=+b.dataset.c;rebuild(false);return}
-  if(b.dataset.i!==undefined){pos=+b.dataset.i;draw();return}
-  if(b.dataset.o!==undefined&&!st.ans[id]){const o=+b.dataset.o,q=byId.get(id);st.ans[id]={choice:o,ok:o===q.answer};save();draw();return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c!==undefined){cat=+b.dataset.c;rebuild();return}
+  if(b.dataset.j!==undefined){document.getElementById('q'+b.dataset.j)?.scrollIntoView({block:'start'});return}
+  const card=b.closest('.qcard'),id=card&&+card.dataset.id;
+  if(b.dataset.o!==undefined&&!st.ans[id]){const o=+b.dataset.o;st.ans[id]={choice:o,ok:o===byId.get(id).answer};save();redraw(id);return}
+  if(b.dataset.a==='flag'){if(st.flag[id])delete st.flag[id];else st.flag[id]=true;save();redraw(id);return}
+  if(b.dataset.a==='again'){delete st.ans[id];delete st.perm[id];save();redraw(id);return}
   switch(b.id){
-    case 'mist':mist=!mist;rebuild(false);break;
-    case 'shuf':st.order=shuffle(st.order.slice());st.perm={};save();rebuild(false);break;
-    case 'reset':if(b.dataset.armed){st={ans:{},flag:{},order:Q.map(q=>q.id),perm:{}};save();mist=false;rebuild(false)}else{b.dataset.armed=1;b.textContent='לחץ שוב לאישור האיפוס';setTimeout(()=>{delete b.dataset.armed;b.textContent='איפוס התקדמות'},3000)}break;
-    case 'flag':if(st.flag[id])delete st.flag[id];else st.flag[id]=true;save();draw();break;
-    case 'again':delete st.ans[id];st.perm[id]=undefined;save();draw();break;
-    case 'prev':if(pos>0){pos--;draw()}break;
-    case 'next':if(pos<list.length-1){pos++;draw()}break;
+    case 'mist':mist=!mist;rebuild();break;
+    case 'shuf':st.order=shuffle(st.order.slice());st.perm={};save();rebuild();break;
+    case 'reset':if(b.dataset.armed){st={ans:{},flag:{},order:Q.map(q=>q.id),perm:{}};save();mist=false;rebuild()}else{b.dataset.armed=1;b.textContent='לחץ שוב לאישור האיפוס';setTimeout(()=>{delete b.dataset.armed;b.textContent='איפוס התקדמות'},3000)}break;
   }
 });
-document.addEventListener('keydown',e=>{if(!document.body.classList.contains('q')||e.target.closest('input,textarea'))return;if(e.key==='ArrowLeft'&&pos<list.length-1){pos++;draw()}if(e.key==='ArrowRight'&&pos>0){pos--;draw()}});
-rebuild(false);route();
+rebuild();route();
 window.addEventListener('load',()=>{const c=document.getElementById('card');math(c)});
 }
 </script>
